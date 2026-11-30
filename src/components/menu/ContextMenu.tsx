@@ -29,6 +29,7 @@ import {
   RotateCw,
   Send,
   ArrowRightToLine,
+  Download,
   SlidersHorizontal,
   Trash2,
   Undo2,
@@ -49,6 +50,7 @@ import {
   disconnectAll,
   duplicateConnection,
   groupMembers,
+  installCompanionInSession,
   moveToGroup,
   moveToMainWindow,
   openDialog,
@@ -230,6 +232,13 @@ function ConnectionMenu({ id, tab }: { id: string; tab?: boolean }) {
   const status = useStore((s) => s.sessions[id]?.status ?? "idle");
   const groups = useStore((s) => s.groups);
   const muted = useStore((s) => resolveSetting(s, id, "audio") === "off");
+  // Live, its companion on, and none attached: it can be installed through the session.
+  const canInstallCompanion = useStore(
+    (s) =>
+      s.sessions[id]?.status === "connected" &&
+      !s.sessions[id]?.companion &&
+      resolveSetting(s, id, "companion") === true,
+  );
   if (!conn) return null;
   const active = isLive(status) || isBusy(status);
 
@@ -257,6 +266,13 @@ function ConnectionMenu({ id, tab }: { id: string; tab?: boolean }) {
       <WindowItems id={id} />
       <AppItems ids={[id]} />
       <Item icon={<Send size={14} />} label="Send files…" onSelect={() => openSendDialog([id])} />
+      {canInstallCompanion && (
+        <Item
+          icon={<Download size={14} />}
+          label="Install companion through the session"
+          onSelect={() => installCompanionInSession(id)}
+        />
+      )}
       <Item icon={<Pencil size={14} />} label="Edit…" onSelect={() => openDialog({ kind: "edit", id })} />
       <Item icon={<Copy size={14} />} label="Duplicate" onSelect={() => duplicateConnection(id)} />
       <Item

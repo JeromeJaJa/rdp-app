@@ -993,6 +993,10 @@ export class MockBackend implements Backend {
     return "WinrmUnavailable";
   }
 
+  async companionInstallInSession(): Promise<void> {
+    throw new Error("the mock has no remote to install into");
+  }
+
   reportUiState(state: UiState): void {
     if (import.meta.env.DEV) (window as unknown as { __uiState: UiState }).__uiState = state;
   }

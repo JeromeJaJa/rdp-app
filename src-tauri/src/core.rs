@@ -365,6 +365,11 @@ impl Core {
                     return;
                 }
             }
+            if !cfg!(windows) {
+                core.companion.lock().installing.remove(&id);
+                core.emit_companion("winrm-unavailable", &id, None);
+                return;
+            }
             core.emit_companion("installing", &id, None);
             let outcome = {
                 let core = Arc::clone(&core);
@@ -728,6 +733,60 @@ impl Core {
             "installing the companion"
         );
         crate::companion::install_over_winrm(&target, &exe)
+    }
+
+    /// Installs the companion through the session itself (no WinRM): opens Run there and types
+    /// the install line into a PowerShell window (`companion::session_install_script`). Returns
+    /// once it's typed; the companion attaching (or the window showing why not) follows.
+    pub async fn install_companion_in_session(self: &Arc<Self>, id: &str) -> anyhow::Result<()> {
+        if self.effective_settings(id).get("companion").and_then(Value::as_bool) != Some(true) {
+            bail!("turn the companion on for this connection first (Edit → Companion)");
+        }
+        if !self.engine.running().iter().any(|r| r == id) {
+            bail!("connect to it first");
+        }
+        if self.companion.lock().attached.contains(id) {
+            bail!("its companion is already running");
+        }
+        let version = self.app.package_info().version.to_string();
+        let sha256 = tauri::async_runtime::spawn_blocking(crate::companion::bundled_sha256)
+            .await
+            .ok()
+            .flatten();
+        let script = crate::companion::session_install_script(&version, sha256.as_deref())?;
+        tracing::info!(session = %id, version, "installing the companion through the session");
+        let keys = |spec: &str| crate::keys::combo(spec).expect("a known key");
+        self.engine.input(id, keys("win+r"));
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        self.engine.input(
+            id,
+            crate::keys::text("powershell -NoProfile -NoExit -ExecutionPolicy Bypass"),
+        );
+        self.engine.input(id, keys("enter"));
+        // The console takes keys as soon as its window is up, even before PowerShell is.
+        tokio::time::sleep(Duration::from_millis(3000)).await;
+        for chunk in script.as_bytes().chunks(200) {
+            let chunk = std::str::from_utf8(chunk).expect("the script is ASCII");
+            self.engine.input(id, crate::keys::text(chunk));
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        }
+        self.engine.input(id, keys("enter"));
+
+        // Say so when it attaches (within a couple of minutes: the download).
+        let core = Arc::clone(self);
+        let id = id.to_owned();
+        tauri::async_runtime::spawn(async move {
+            for _ in 0..120 {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                if core.companion.lock().attached.contains(&id) {
+                    core.companion.lock().failed.remove(&id);
+                    core.emit_companion("installed", &id, None);
+                    return;
+                }
+            }
+            core.emit_companion("session-install-silent", &id, None);
+        });
+        Ok(())
     }
 
     /// Removes the companion from a connection's host over WinRM. Blocking.

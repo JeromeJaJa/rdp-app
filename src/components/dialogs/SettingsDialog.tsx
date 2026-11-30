@@ -229,7 +229,7 @@ function Connections() {
       </Row>
       <Row
         title="Companion"
-        desc="Experimental: a small companion inside each remote session copies files much faster (copy here, paste there), receives files you send, and reports the host's load. Installed automatically over WinRM where the host allows it."
+        desc="Experimental: a small companion inside each remote session copies files much faster (copy here, paste there), receives files you send, and reports the host's load. Installed automatically over WinRM where the host allows it, or through the session where it doesn't."
       >
         <Switch checked={s.companion} onChange={(companion) => updateSettings({ companion })} />
       </Row>

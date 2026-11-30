@@ -252,6 +252,10 @@ export class TauriBackend implements Backend {
     return invoke("companion_trust_host", { id, host });
   }
 
+  companionInstallInSession(id: ConnectionId): Promise<void> {
+    return invoke("companion_install_in_session", { id });
+  }
+
   hostStats(): Promise<Record<ConnectionId, HostStats[]>> {
     return invoke("host_stats");
   }

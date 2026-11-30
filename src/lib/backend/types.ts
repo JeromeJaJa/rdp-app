@@ -117,6 +117,9 @@ export interface Backend {
   onCompanionStatus(cb: (status: CompanionStatus) => void): Unsubscribe;
   /** Adds a host to the WinRM client's TrustedHosts (UAC prompt), then retries install. */
   companionTrustHost(id: ConnectionId, host: string): Promise<string>;
+  /** Installs the companion through the session (no WinRM): opens Run there and types the
+   *  install command. Resolves once it's typed; `onCompanionStatus` says how it went. */
+  companionInstallInSession(id: ConnectionId): Promise<void>;
 
   // ── Companion: host stats and file sends ───────────────────────────────
   /** Recent host stats (oldest first) of each session whose companion reports them. */

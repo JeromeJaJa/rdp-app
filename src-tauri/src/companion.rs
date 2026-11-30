@@ -7,8 +7,11 @@
 //! 0, so a scheduled task bridges to the session). Once running, the companion persists
 //! itself (see `rdp-companion`), so this is one-time per host.
 //!
-//! Hosts without WinRM (e.g. internet-facing, 3389-only) fall back to an in-session
-//! prompt — not built yet. We never auto-enable WinRM.
+//! Hosts without WinRM (e.g. internet-facing, 3389-only) install it **through the session**
+//! instead, when the user asks ([`session_install_script`]): the app opens Run there and types
+//! a PowerShell line that downloads this version's companion from its release, checks it, and
+//! starts it as that user. No admin, no WinRM, no open port; the host needs to reach GitHub.
+//! We never auto-enable WinRM.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -93,6 +96,49 @@ pub fn bundled_build() -> Option<String> {
             Some(rdp_companion_proto::build_id(&bytes))
         })
         .clone()
+}
+
+/// Where each release's files are published (the repository the update feed is in).
+const RELEASES: &str = "https://github.com/JeromeJaJa/rdp-app/releases/download";
+
+/// The SHA-256 (uppercase hex) of the companion this app carries, if it carries one (a
+/// release on Windows: it's the same file the release publishes).
+pub fn bundled_sha256() -> Option<String> {
+    let bytes = std::fs::read(companion_exe().ok()?).ok()?;
+    let digest = ring::digest::digest(&ring::digest::SHA256, &bytes);
+    Some(digest.as_ref().iter().map(|b| format!("{b:02X}")).collect())
+}
+
+/// The PowerShell line that installs the companion from inside the session, typed into a
+/// PowerShell window there. It downloads `version`'s companion from its release, checks it
+/// against `sha256` (or, without one, the release's `SHA256SUMS.txt`), puts it where the WinRM
+/// install does (or under the user's own folder if that isn't writable), and starts it, which
+/// registers its logon autostart. A failure leaves the window open, showing why.
+pub fn session_install_script(version: &str, sha256: Option<&str>) -> anyhow::Result<String> {
+    anyhow::ensure!(
+        !version.is_empty() && version.chars().all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c)),
+        "bad version"
+    );
+    let hash = sha256.unwrap_or("");
+    anyhow::ensure!(hash.chars().all(|c| c.is_ascii_hexdigit()), "bad hash");
+    Ok(format!(
+        "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
+         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;\
+         Write-Host 'Installing the RDP App companion...';\
+         $b='{RELEASES}/v{version}';$h='{hash}';\
+         if(!$h){{$s=\"$env:TEMP\\rdp-app-sums.txt\";Invoke-WebRequest -UseBasicParsing \"$b/SHA256SUMS.txt\" -OutFile $s;\
+         $h=((Get-Content $s|Where-Object{{$_ -match 'rdp-companion\\.exe\\s*$'}}|Select-Object -First 1) -split '\\s+')[0];\
+         Remove-Item $s}};\
+         if(!$h){{throw 'this release has no companion'}};\
+         $d='C:\\ProgramData\\RdpApp';\
+         try{{New-Item -ItemType Directory -Force $d|Out-Null;[IO.File]::WriteAllText(\"$d\\.w\",'');Remove-Item \"$d\\.w\"}}\
+         catch{{$d=\"$env:LOCALAPPDATA\\RdpApp\";New-Item -ItemType Directory -Force $d|Out-Null}};\
+         $f=\"$d\\rdp-companion.exe\";$t=\"$f.download\";\
+         Invoke-WebRequest -UseBasicParsing \"$b/rdp-companion.exe\" -OutFile $t;\
+         if((Get-FileHash $t -Algorithm SHA256).Hash -ne $h.ToUpper()){{Remove-Item $t;throw 'the download did not match its checksum: not installed'}};\
+         Get-Process rdp-companion -ErrorAction SilentlyContinue|Stop-Process -Force;Start-Sleep -Milliseconds 500;\
+         Move-Item -Force $t $f;Start-Process $f;Write-Host 'Installed.';Start-Sleep 1;exit"
+    ))
 }
 
 /// Installs the companion on `target` over WinRM. Blocking (runs PowerShell); call off
@@ -220,4 +266,22 @@ pub fn uninstall_over_winrm(target: &Target) -> anyhow::Result<()> {
     }
     tracing::info!(host = %target.host, "companion removed over WinRM");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_session_script_is_one_line_with_its_version_and_hash() {
+        let script = super::session_install_script("0.6.0", Some("ab12")).unwrap();
+        assert!(!script.contains('\n') && !script.contains('\r'), "{script}");
+        assert!(script.contains("releases/download/v0.6.0'"), "{script}");
+        assert!(script.contains("$h='ab12'"), "{script}");
+        assert!(script.contains(r"C:\ProgramData\RdpApp"), "{script}");
+        assert!(script.ends_with("exit"));
+        // Nothing from outside may break out of its quotes.
+        assert!(super::session_install_script("0.6.0'; evil", None).is_err());
+        assert!(super::session_install_script("0.6.0", Some("zz")).is_err());
+        let without = super::session_install_script("0.6.0", None).unwrap();
+        assert!(without.contains("$h='';") && without.contains("SHA256SUMS.txt"));
+    }
 }

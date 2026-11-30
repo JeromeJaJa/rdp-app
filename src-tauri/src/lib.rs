@@ -460,6 +460,13 @@ async fn companion_install(state: State<'_, AppState>, id: String) -> CmdResult<
         .map_err(err)
 }
 
+/// Installs the companion through the session (no WinRM): types the install command there.
+#[tauri::command]
+async fn companion_install_in_session(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    let core = std::sync::Arc::clone(&state.core);
+    core.install_companion_in_session(&id).await.map_err(err)
+}
+
 #[tauri::command]
 async fn companion_uninstall(state: State<'_, AppState>, id: String) -> CmdResult<()> {
     let core = std::sync::Arc::clone(&state.core);
@@ -782,6 +789,7 @@ pub fn run() {
             transfers,
             host_stats,
             companion_uninstall,
+            companion_install_in_session,
             companion_trust_host,
             engine_send_keys,
             trust_certificate,

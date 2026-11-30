@@ -478,8 +478,16 @@ export interface Transfer {
 export interface CompanionStatus {
   id: ConnectionId;
   /** installing → pushing over WinRM; needs-trust → this PC must trust the host first;
-   *  winrm-unavailable → no WinRM (needs the in-session fallback); failed → unexpected. */
-  status: "installing" | "installed" | "needs-trust" | "winrm-unavailable" | "failed";
+   *  winrm-unavailable → no WinRM (it can be installed through the session instead);
+   *  session-install-silent → typed the install command there, but nothing attached;
+   *  failed → unexpected. */
+  status:
+    | "installing"
+    | "installed"
+    | "needs-trust"
+    | "winrm-unavailable"
+    | "session-install-silent"
+    | "failed";
   /** The host, when the UI needs it (e.g. to add it to TrustedHosts). */
   host: string | null;
 }

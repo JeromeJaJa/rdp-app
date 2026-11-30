@@ -827,10 +827,44 @@ function onCompanionStatus(s: CompanionStatus) {
         true,
       );
       break;
-    // winrm-unavailable and failed stay quiet — nothing the user can act on yet.
+    case "winrm-unavailable":
+      if (sessionInstallOffered.has(s.id)) break;
+      sessionInstallOffered.add(s.id);
+      toast(
+        "info",
+        "Set up the companion?",
+        `WinRM isn't available on ${name}. Install it through the session? (It needs internet there.)`,
+        { label: "Install", run: () => installCompanionInSession(s.id) },
+        true,
+      );
+      break;
+    case "session-install-silent":
+      toast(
+        "error",
+        "The companion didn't start",
+        `Look at ${name}: the PowerShell window there shows why (it stays open when something fails).`,
+      );
+      break;
+    // failed stays quiet: nothing the user can act on.
     default:
       break;
   }
+}
+
+/** Connections already offered the in-session install this run (it asks once). */
+const sessionInstallOffered = new Set<ConnectionId>();
+
+/** Installs the companion through the session: shows it (the user watches it type), then
+ *  has Rust open Run there and type the install command. */
+export function installCompanionInSession(id: ConnectionId) {
+  const conn = getState().connById[id];
+  const name = (conn && displayName(conn)) || "the host";
+  sessionInstallOffered.add(id); // no offer on top of it
+  select(id);
+  toast("info", "Installing through the session…", `Watch ${name}: don't type there until it's done.`);
+  be()
+    .companionInstallInSession(id)
+    .catch((e) => toast("error", "Couldn't install the companion", errorText(e)));
 }
 
 function enableCompanionTrust(id: ConnectionId, host: string) {
