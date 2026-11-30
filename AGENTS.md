@@ -254,8 +254,15 @@ pattern-matching against it.
     (`file_drop::bring_to_front`, without Tauri's `set_focus`, which presses Alt).
   The channel, WinRM install, auto-install, stats, fast copies (over the direct link too), sends
   and drags both ways have been used against a live host, but on **few setups so far** (NAT
-  traversal between unrelated networks in particular). Still to build: a no-WinRM delivery path.
-  Release builds bundle `rdp-companion.exe` next to the app.
+  traversal between unrelated networks in particular).
+  Release builds bundle `rdp-companion.exe` next to the app, and releases publish it on its own.
+  - **Without WinRM** (blocked port, or the Mac app, which has no WinRM client), it's installed
+    **through the session** when the user asks (toast, or the tab's menu):
+    `Core::install_companion_in_session` presses Win+R there, starts PowerShell and types the
+    one-line `companion::session_install_script`, which downloads this version's companion from
+    its release, checks its SHA-256 (the bundled copy's, else the release's `SHA256SUMS.txt`),
+    and starts it as the user (no admin). Its failures stay on screen in that window. Dev builds
+    have no release to download from.
   Enabled by the layered `companion` setting (off by default); `hostStatsInterval` (s) too: the
   companion samples every 5 s and sends the batch at that interval, so the hover card's trend lines
   have detail without a message every few seconds. `tabStats` picks the one stat sidebar rows and

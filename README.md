@@ -134,7 +134,10 @@ inside the remote session and opens a channel back to the app, and that's what m
 sends, host stats and program controls possible.
 
 - **Off by default.** Turn it on in Settings, for all connections, a group, or a single one. The app installs it
-  over WinRM where the host allows that, and keeps it up to date.
+  over WinRM where the host allows that, and keeps it up to date. Where it doesn't (or from a Mac), it offers to
+  install it **through the session**: it opens Run there and types a command that downloads the companion from this
+  release, checks its checksum, and starts it as you. No admin rights or open ports, but the host needs internet
+  access.
 - **A direct link when it can.** File transfers and the companion's messages take a direct, encrypted QUIC link
   beside the session, set up the way Tailscale does it: both sides reach out and meet in the middle (with a public
   STUN server's help to find their addresses), so **no port is opened** anywhere. Each side accepts only the other's
