@@ -50,8 +50,14 @@ window-vibrancy = "0.8"
 ironrdp-cliprdr.workspace = true
 ironrdp-core.workspace = true
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSArray"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard", "NSPasteboardItem"] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSString",
+    "NSArray",
+    "NSEnumerator",
+    "NSURL",
+] }
 
 [target.'cfg(windows)'.dependencies]
 window-vibrancy = "0.8"

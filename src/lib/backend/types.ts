@@ -148,6 +148,8 @@ export interface Backend {
   /** Transfers in progress or recently finished. */
   transfers(): Promise<Transfer[]>;
   onTransfer(cb: (transfer: Transfer) => void): Unsubscribe;
+  /** Something about the clipboard to tell the user (e.g. a remote's copy too big to paste here). */
+  onClipboardNotice(cb: (notice: ClipboardNotice) => void): Unsubscribe;
   /** Opens a picker for files (several) or a folder to send. Resolves null if cancelled. */
   pickPaths(kind: "files" | "folder"): Promise<string[] | null>;
   /** Files dragged over this window from Explorer or another app. */
@@ -224,4 +226,11 @@ export interface Backend {
   reorderWindowTabs(tabs: ConnectionId[]): Promise<void>;
   /** Focuses the window holding the tab and selects it there. */
   showTab(id: ConnectionId): Promise<void>;
+}
+
+/** A clipboard event worth a toast (main window). */
+export interface ClipboardNotice {
+  tone: "info" | "success" | "error";
+  title: string;
+  message: string;
 }

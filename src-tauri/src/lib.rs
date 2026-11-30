@@ -664,6 +664,8 @@ pub fn run() {
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting");
             let dir = app.path().app_data_dir()?;
             dpapi::set_app_id(&app.config().identifier);
+            #[cfg(target_os = "macos")]
+            clipboard::init(app.handle());
             let store = Store::open(&dir)?;
             let certs = Arc::new(certs::CertStore::open(&dir));
 

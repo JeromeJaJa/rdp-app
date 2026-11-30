@@ -113,6 +113,7 @@ export async function initApp(): Promise<void> {
     for (const [id, samples] of Object.entries(all)) onHostStats(id, samples);
   });
   backend.onTransfer(onTransfer);
+  backend.onClipboardNotice((n) => toast(n.tone, n.title, n.message));
   void backend.transfers().then((all) => all.forEach(onTransfer));
   backend.onLibraryChanged((next) => {
     applyLibrary(next);

@@ -3,7 +3,7 @@
 
 import pkg from "../../../package.json";
 import type { UpdateInfo } from "../types";
-import type { Backend, Unsubscribe } from "./types";
+import type { Backend, ClipboardNotice, Unsubscribe } from "./types";
 import type { AppAction, AppOutcome } from "../types";
 import {
   DEFAULT_GROUP_ID,
@@ -894,6 +894,10 @@ export class MockBackend implements Backend {
 
   async transfers(): Promise<Transfer[]> {
     return [...this.transfersById.values()];
+  }
+
+  onClipboardNotice(_cb: (notice: ClipboardNotice) => void): Unsubscribe {
+    return () => {}; // the mock's clipboard never has anything to say
   }
 
   onTransfer(cb: (transfer: Transfer) => void): Unsubscribe {

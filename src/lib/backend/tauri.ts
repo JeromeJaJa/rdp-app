@@ -6,7 +6,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import type { UpdateInfo } from "../types";
-import type { Backend, Unsubscribe } from "./types";
+import type { Backend, ClipboardNotice, Unsubscribe } from "./types";
 import {
   DEFAULT_SETTINGS,
   type AppAction,
@@ -282,6 +282,10 @@ export class TauriBackend implements Backend {
 
   transfers(): Promise<Transfer[]> {
     return invoke("transfers");
+  }
+
+  onClipboardNotice(cb: (notice: ClipboardNotice) => void): Unsubscribe {
+    return subscribeThisWindow<ClipboardNotice>("clipboard-notice", cb);
   }
 
   onTransfer(cb: (transfer: Transfer) => void): Unsubscribe {
