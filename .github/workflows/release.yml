@@ -94,6 +94,9 @@ jobs:
           # runs fine but can't install the companion, which looked like a broken feature.
           $installer = "RDP-App_${v}_x64-setup.exe"
           Copy-Item $setup.FullName "$out/$installer"
+          # The companion on its own, for hosts that install it through the session (no WinRM):
+          # the app types a line there that downloads it from this release and checks it.
+          Copy-Item target/release/rdp-companion.exe "$out/rdp-companion.exe"
           # Its updater signature, for the feed (not published as a file of its own).
           $sig = Get-Item "$($setup.FullName).sig" -ErrorAction SilentlyContinue
           if (-not $sig) { throw "the installer isn't signed for the updater (no .sig)" }
@@ -235,7 +238,7 @@ jobs:
             echo
             echo "**macOS (Apple silicon)**: download **RDP-App_${v}_aarch64.dmg** and drag the app to Applications."
             echo
-            echo "Installed apps update themselves from here (Settings → About)."
+            echo "Installed apps update themselves from here (Settings → About). \`rdp-companion.exe\` is the companion, which the app installs on hosts itself."
             echo
             cat changes.md
             echo
