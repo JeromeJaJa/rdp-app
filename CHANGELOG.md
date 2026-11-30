@@ -4,6 +4,18 @@ What changed in each release, newest first. From 0.3.1 on, each release's list i
 commits (`bun scripts/release-notes.mjs`); versions follow [Semantic Versioning](https://semver.org/)
 (pre-1.0, so a minor version can change behavior).
 
+## [0.6.0] - 2026-11-30
+
+### Features
+
+- **companion:** install it through the session where WinRM isn't available [`d0123d7`](https://github.com/JeromeJaJa/rdp-app/commit/d0123d7)
+- **mac:** copy and paste files between the Mac and sessions [`0b2214e`](https://github.com/JeromeJaJa/rdp-app/commit/0b2214e)
+
+### Other changes
+
+- **release:** publish the companion on its own, for installs through the session [`8189f9f`](https://github.com/JeromeJaJa/rdp-app/commit/8189f9f)
+- installing the companion through the session [`3258423`](https://github.com/JeromeJaJa/rdp-app/commit/3258423)
+
 ## [0.5.0] - 2026-11-14
 
 ### Features
@@ -126,6 +138,7 @@ The first release.
 - A local REST API for scripts and agents.
 - Passwords encrypted with Windows DPAPI.
 
+[0.6.0]: https://github.com/JeromeJaJa/rdp-app/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JeromeJaJa/rdp-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JeromeJaJa/rdp-app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JeromeJaJa/rdp-app/compare/v0.2.0...v0.3.0
