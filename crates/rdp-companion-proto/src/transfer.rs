@@ -1526,11 +1526,13 @@ mod tests {
 
     #[test]
     fn streaming_beats_a_round_trip_per_chunk() {
-        // Asking for one chunk per 20 ms round trip tops out at CHUNK / 20 ms (3.3 MB/s),
-        // whatever the machine. Streaming against the window shouldn't be held to that: over the
-        // same round trip it should reach twice that, or half of what this machine manages with
-        // no delay at all, if that's less (a slow CI runner is CPU-bound well before the window
-        // matters). Data that doesn't compress, so it's the window being measured.
+        // Asking for one chunk per round trip tops out at CHUNK / round trip, whatever the
+        // machine. Streaming against the window shouldn't be held to that: over the same link it
+        // should reach twice that, or half of what this machine manages with no delay at all, if
+        // that's less (a slow CI runner is CPU-bound well before the window matters). The round
+        // trip is measured, not assumed: a sleep overshoots (by a lot on a macOS runner), so the
+        // nominal 20 ms is only a floor. Data that doesn't compress, so it's the window measured.
+        let delay = Duration::from_millis(10);
         let data = noise(16 * 1024 * 1024, 8);
         let rate = |delay: Duration| {
             let link = link_over(vec![file("f", &data)], vec![data.clone()], delay);
@@ -1539,13 +1541,35 @@ mod tests {
             data.len() as f64 / 1e6 / started.elapsed().as_secs_f64()
         };
         let local = rate(Duration::ZERO);
-        let remote = rate(Duration::from_millis(10));
-        let per_chunk = CHUNK as f64 / 1e6 / 0.020;
+        let remote = rate(delay);
+        let rtt = round_trip(delay);
+        let per_chunk = CHUNK as f64 / 1e6 / rtt.as_secs_f64();
         let needed = (2.0 * per_chunk).min(0.5 * local).max(per_chunk);
         assert!(
             remote > needed,
-            "{remote:.1} MB/s over a 20 ms round trip (needed {needed:.1}; {local:.1} with none)"
+            "{remote:.1} MB/s over a {rtt:?} round trip (needed {needed:.1}; {local:.1} with none)"
         );
+    }
+
+    /// The round trip of a link with `delay` each way, as this machine runs it (median of a few).
+    fn round_trip(delay: Duration) -> Duration {
+        let (back_tx, back_rx) = mpsc::channel();
+        let back = Mutex::new(wire(delay, move |m| {
+            let _ = back_tx.send(m);
+        }));
+        let there = wire(delay, move |m| {
+            let _ = back.lock().unwrap().send(m);
+        });
+        let mut samples: Vec<Duration> = (0..7)
+            .map(|nonce| {
+                let started = Instant::now();
+                there.send(Message::Ping { nonce }).unwrap();
+                back_rx.recv().unwrap();
+                started.elapsed()
+            })
+            .collect();
+        samples.sort();
+        samples[samples.len() / 2]
     }
 
     #[test]
