@@ -746,18 +746,21 @@ impl Core {
         let tasks: Vec<_> = ids
             .into_iter()
             .map(|id| {
-                let (core, spec) = (Arc::clone(self), spec.clone());
-                tauri::async_runtime::spawn(async move {
+                let (core, spec, key) = (Arc::clone(self), spec.clone(), id.clone());
+                let task = tauri::async_runtime::spawn(async move {
                     let result = core.run_command_on(&id, spec).await;
                     RunOutcome::new(id, result)
-                })
+                });
+                (key, task)
             })
             .collect();
         let mut out = Vec::with_capacity(tasks.len());
-        for task in tasks {
-            if let Ok(outcome) = task.await {
-                out.push(outcome);
-            }
+        for (id, task) in tasks {
+            // Every connection asked about gets an answer, even one whose task failed.
+            out.push(task.await.unwrap_or_else(|e| {
+                tracing::warn!(session = %id, error = %e, "running a command failed");
+                RunOutcome::new(id, Err("running it failed in this app (see its log)".into()))
+            }));
         }
         out
     }
