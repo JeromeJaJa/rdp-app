@@ -276,6 +276,10 @@ struct CompanionState {
 }
 
 /// Why waiting for a companion is pointless after its install ended `outcome`, if it is.
+/// Why the companion isn't there when WinRM can't install it (or this isn't Windows).
+const WINRM_UNAVAILABLE: &str = "the companion isn't installed: WinRM isn't available on that host (port 5985 is blocked, \
+     or WinRM is off), or this isn't Windows; install it through the session (the tab's menu)";
+
 fn install_failure(outcome: &anyhow::Result<crate::companion::Outcome>) -> Option<String> {
     use crate::companion::Outcome;
     match outcome {
@@ -283,10 +287,7 @@ fn install_failure(outcome: &anyhow::Result<crate::companion::Outcome>) -> Optio
         Ok(Outcome::NeedsTrust) => {
             Some("the companion isn't installed yet: this PC has to trust the host first (Set up the companion)".into())
         }
-        Ok(Outcome::WinrmUnavailable) => Some(
-            "the companion isn't installed: this PC can't reach WinRM on that host (port 5985 is blocked, or WinRM is off)"
-                .into(),
-        ),
+        Ok(Outcome::WinrmUnavailable) => Some(WINRM_UNAVAILABLE.into()),
         Err(e) => {
             let detail = format!("{e:#}");
             let detail = detail.lines().next().unwrap_or("").trim();
@@ -405,7 +406,12 @@ impl Core {
                 }
             }
             if !cfg!(windows) {
-                core.companion.lock().installing.remove(&id);
+                {
+                    let mut c = core.companion.lock();
+                    c.installing.remove(&id);
+                    // Callers waiting for it (POST /run) hear why at once.
+                    c.failed.insert(id.clone(), WINRM_UNAVAILABLE.into());
+                }
                 core.emit_companion("winrm-unavailable", &id, None);
                 return;
             }
